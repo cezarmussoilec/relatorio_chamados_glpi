@@ -1,0 +1,10 @@
+{
+  "base_url": "https://glpi.exemplo.interno/apirest.php",
+  "sync_interval_minutes": 5,
+  "overlap_minutes": 2,
+  "full_reconciliation_hours": 24,
+  "page_size": 200,
+  "browser_manifest_poll_seconds": 30,
+  "timezone": "America/Sao_Paulo",
+  "technician_name_overrides": {}
+}

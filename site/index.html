@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Relatório Gerencial - Chamados TI</title>
+  <link rel="icon" type="image/png" href="assets/Logo-Leclair.png">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/app.js?v=1" defer></script>
+</head>
+<body>
+  <main class="wrap">
+    <header class="header">
+      <img class="logo" src="assets/Logo-Leclair.png" alt="Leclair">
+      <div class="header-copy">
+        <h1>Relatório Gerencial - Chamados TI</h1>
+        <p>GLPI · demanda, serviço, grupos, qualidade e experiência</p>
+        <div class="sync-line" aria-live="polite">
+          <span class="sync-dot" id="sync-dot"></span>
+          <span id="sync-status">Carregando a fotografia mais recente…</span>
+        </div>
+      </div>
+      <button class="theme" id="theme" type="button">☾ Modo escuro</button>
+    </header>
+
+    <section class="error-banner" id="error-banner" hidden role="alert"></section>
+
+    <section class="controls" aria-label="Filtros do relatório">
+      <label>Data inicial
+        <input type="date" id="start" disabled>
+      </label>
+      <label>Data final
+        <input type="date" id="end" disabled>
+      </label>
+      <label>Base da análise
+        <select id="analysisBase" disabled>
+          <option>Entradas no período</option>
+          <option>Entradas no período + Backlog da data final</option>
+        </select>
+      </label>
+      <label>Grupo
+        <select id="group" disabled>
+          <option>Todos</option>
+          <option>Infraestrutura</option>
+          <option>Desenvolvimento</option>
+        </select>
+      </label>
+      <label>Técnico
+        <select id="technician" disabled>
+          <option>Todos</option>
+        </select>
+      </label>
+      <button class="reset" id="reset" type="button" disabled>Últimos 30 dias</button>
+      <span id="period-note"></span>
+    </section>
+
+    <nav class="tabs" aria-label="Seções do relatório">
+      <button class="tab active" data-pane="p0" type="button">Visão geral</button>
+      <button class="tab" data-pane="p1" type="button">Demanda e backlog</button>
+      <button class="tab" data-pane="p2" type="button">Serviço</button>
+      <button class="tab" data-pane="p3" type="button">Categorias e qualidade</button>
+      <button class="tab" data-pane="p4" type="button">Satisfação e ativos</button>
+      <button class="tab" data-pane="p5" type="button">Auditoria</button>
+    </nav>
+
+    <section class="pane active" id="p0"><div class="loading">Carregando dados…</div></section>
+    <section class="pane" id="p1"></section>
+    <section class="pane" id="p2"></section>
+    <section class="pane" id="p3"></section>
+    <section class="pane" id="p4"></section>
+    <section class="pane" id="p5"></section>
+
+    <p class="foot">Fonte: GLPI Leclair via API REST, em modo somente leitura. O relatório inclui somente nomes de exibição dos técnicos atribuídos; não contém e-mails, conteúdo de mensagens ou anexos.</p>
+  </main>
+</body>
+</html>
+
