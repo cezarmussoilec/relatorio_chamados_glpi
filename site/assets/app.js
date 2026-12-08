@@ -15,6 +15,7 @@
   let manifestVersion = null;
   let pollSeconds = DEFAULT_POLL_SECONDS;
   let pollTimer = null;
+  let polling = false;
   let loading = false;
   let followLatest = true;
 
@@ -221,6 +222,10 @@
     if (!reportData) return;
     let start = $("#start").value, end = $("#end").value;
     const group = $("#group").value, technician = $("#technician").value, mode = $("#analysisBase").value;
+    if (!start || !end) {
+      showError("Informe as datas inicial e final.");
+      return;
+    }
     if (start < reportData.bounds.min_date) start = reportData.bounds.min_date;
     if (end > reportData.bounds.max_date) end = reportData.bounds.max_date;
     if (start > end) {
@@ -229,7 +234,6 @@
     }
     hideError();
     $("#start").value = start; $("#end").value = end;
-    followLatest = end === reportData.bounds.max_date;
     const result = calculate(start, end, group, technician, mode);
     const delta = result.entries.length - result.solved.length;
     const groupTickets = reportData.tickets.filter(ticket => (group === "Todos" || ticket.group === group) && (technician === "Todos" || (ticket.technicians || []).includes(technician)));
@@ -251,7 +255,8 @@
       ["1º atendimento mediano", hrs(result.service.first.med), "chamados do período"], ["Solução no primeiro contato", pct(result.quality.firstContact), "indicador exploratório"],
       ["Ativo vinculado", pct(result.quality.asset), "cobertura"], ["Satisfação", result.experience.average == null ? "—" : `${fmt(result.experience.average)}/5`, `${result.experience.answered} respostas`],
     ];
-    $("#period-note").textContent = `${dateBr(start)} a ${dateBr(end)} · ${mode} · ${group} · ${technician} · ${result.base.length} chamados na base`;
+    const periodMode = followLatest ? "Período automático" : "Período personalizado";
+    $("#period-note").textContent = `${periodMode} · ${dateBr(start)} a ${dateBr(end)} · ${mode} · ${group} · ${technician} · ${result.base.length} chamados na base`;
     $("#p0").innerHTML = cards(overviewCards, "overview-cards") + `<div class="panel overview-trend"><h2>Entrada e solução</h2>${trend(groupTickets, start, end)}</div>`;
 
     const oldestRows = result.oldest.map(ticket => [ticket.id, ticket.title, dateBr(ticket.created_date), Math.max(0, Math.floor((Date.parse(`${end}T23:59:59-03:00`) - Date.parse(`${String(ticket.created_at).replace(" ", "T")}-03:00`)) / 864e5)), ticket.status, ticket.priority, ticket.category, (ticket.technicians || []).join(" | ") || "Sem técnico", ticket.group]);
@@ -276,50 +281,23 @@
       ["Ativo vinculado", pct(result.quality.asset), "cobertura"], ["Problemas vinculados", fmt(result.quality.problems), "registros"], ["Mudanças vinculadas", fmt(result.quality.changes), "registros"], ["Custos registrados", fmt(result.quality.costs), "registros"],
     ]) + `<div class="grid2"><div class="panel"><h2>Distribuição da satisfação</h2>${bars([...result.experience.distribution].sort((a, b) => Number(b.label) - Number(a.label)), 5, SATISFACTION_COLORS) || '<p class="note">Sem respostas no período.</p>'}</div><div class="panel"><h2>Qualidade operacional</h2>${table(["Indicador", "Resultado"], [["Chamados com ativo", pct(result.quality.asset)], ["Retrabalho exploratório", fmt(result.quality.rework)], ["Problemas vinculados", fmt(result.quality.problems)], ["Mudanças vinculadas", fmt(result.quality.changes)], ["Custos registrados", fmt(result.quality.costs)]])}</div></div>`;
     $("#p5").innerHTML = `<div class="panel"><h2>Cobertura da API</h2>${auditTable(reportData.endpoints.filter(endpoint => endpoint.itemtype !== "TicketValidation").map(endpoint => [endpoint.label, endpoint.supported, endpoint.count]))}</div>`;
-    persistFilters();
   }
 
-  function filtersFromUrl() {
-    const params = new URLSearchParams(location.search);
-    return {
-      start: params.get("inicio"), end: params.get("fim"), base: params.get("base"),
-      group: params.get("grupo"), technician: params.get("tecnico"), tab: params.get("aba"),
-    };
+  function useLatestPeriod() {
+    $("#start").value = reportData.bounds.default_start;
+    $("#end").value = reportData.bounds.default_end;
   }
 
-  function persistFilters() {
-    if (!reportData) return;
-    const params = new URLSearchParams();
-    params.set("inicio", $("#start").value); params.set("fim", $("#end").value);
-    if ($("#analysisBase").value !== "Entradas no período") params.set("base", "combinada");
-    if ($("#group").value !== "Todos") params.set("grupo", $("#group").value);
-    if ($("#technician").value !== "Todos") params.set("tecnico", $("#technician").value);
-    const activeTab = $(".tab.active")?.dataset.pane;
-    if (activeTab && activeTab !== "p0") params.set("aba", activeTab);
-    history.replaceState(null, "", `${location.pathname}?${params.toString()}`);
-  }
-
-  function configureControls(previousBounds = null) {
-    const bounds = reportData.bounds, url = filtersFromUrl();
-    const previousEnd = $("#end").value;
-    const shouldFollow = !previousBounds || followLatest || previousEnd === previousBounds.max_date;
+  function configureControls() {
+    const bounds = reportData.bounds;
     $("#start").min = bounds.min_date; $("#start").max = bounds.max_date;
     $("#end").min = bounds.min_date; $("#end").max = bounds.max_date;
-    if (!previousBounds) {
-      $("#start").value = url.start && url.start >= bounds.min_date ? url.start : bounds.default_start;
-      $("#end").value = url.end && url.end <= bounds.max_date ? url.end : bounds.default_end;
-      $("#analysisBase").value = url.base === "combinada" ? COMBINED_BASE : "Entradas no período";
-      $("#group").value = ["Infraestrutura", "Desenvolvimento"].includes(url.group) ? url.group : "Todos";
-    } else if (shouldFollow) {
-      $("#start").value = bounds.default_start;
-      $("#end").value = bounds.default_end;
-    }
-    const selectedTechnician = !previousBounds ? url.technician : $("#technician").value;
+    if (followLatest) useLatestPeriod();
+    const selectedTechnician = $("#technician").value;
     const names = [...new Set(reportData.tickets.flatMap(ticket => ticket.technicians || []).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
     $("#technician").replaceChildren(new Option("Todos", "Todos"), ...names.map(name => new Option(name, name)));
     $("#technician").value = names.includes(selectedTechnician) ? selectedTechnician : "Todos";
     $$("#start,#end,#analysisBase,#group,#technician,#reset").forEach(control => { control.disabled = false; });
-    if (!previousBounds && url.tab && $(`.tab[data-pane="${CSS.escape(url.tab)}"]`)) activateTab(url.tab);
   }
 
   function validateData(data) {
@@ -342,14 +320,12 @@
       const dataUrl = manifest?.data_url || DATA_URL;
       const incoming = await fetchJson(dataUrl);
       validateData(incoming);
-      const previousBounds = reportData?.bounds || null;
       reportData = incoming;
       manifestVersion = version || manifest?.version || incoming.collected_at || incoming.generated_at || String(Date.now());
       document.documentElement.dataset.reportVersion = manifestVersion;
-      configureControls(previousBounds);
+      configureControls();
       render();
       updateSyncStatus(manifest || { collected_at: incoming.collected_at, status: "success" });
-      hideError();
     } catch (error) {
       showError(`Não foi possível carregar a fotografia do relatório. ${error.message}`);
       updateSyncStatus({ status: "error", message: "Falha ao carregar dados" });
@@ -359,6 +335,9 @@
   }
 
   async function pollManifest(initial = false) {
+    if (polling) return;
+    polling = true;
+    clearTimeout(pollTimer);
     try {
       const manifest = await fetchJson(MANIFEST_URL);
       pollSeconds = Number(manifest.browser_poll_seconds) || DEFAULT_POLL_SECONDS;
@@ -371,6 +350,7 @@
       if (initial && !reportData) await loadData();
       else updateSyncStatus({ status: "error", message: "Não foi possível verificar novas atualizações" });
     } finally {
+      polling = false;
       schedulePoll();
     }
   }
@@ -400,15 +380,18 @@
   function activateTab(paneId) {
     $$(".tab").forEach(tab => tab.classList.toggle("active", tab.dataset.pane === paneId));
     $$(".pane").forEach(pane => pane.classList.toggle("active", pane.id === paneId));
-    persistFilters();
   }
 
   function initializeUi() {
+    if (location.search) history.replaceState(history.state, "", location.pathname + location.hash);
     $$(".tab").forEach(tab => tab.addEventListener("click", () => activateTab(tab.dataset.pane)));
-    ["#start", "#end", "#analysisBase", "#group", "#technician"].map($).forEach(control => control.addEventListener("change", render));
+    ["#start", "#end"].map($).forEach(control => control.addEventListener("change", () => {
+      followLatest = false;
+      render();
+    }));
+    ["#analysisBase", "#group", "#technician"].map($).forEach(control => control.addEventListener("change", render));
     $("#reset").addEventListener("click", () => {
-      $("#start").value = reportData.bounds.default_start;
-      $("#end").value = reportData.bounds.default_end;
+      useLatestPeriod();
       $("#analysisBase").value = "Entradas no período";
       $("#group").value = "Todos";
       $("#technician").value = "Todos";
@@ -423,6 +406,13 @@
     };
     setTheme(localStorage.getItem("glpi-theme") || "light");
     themeButton.addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") pollManifest();
+    });
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) pollManifest();
+    });
+    window.addEventListener("online", () => pollManifest());
     pollManifest(true);
   }
 
